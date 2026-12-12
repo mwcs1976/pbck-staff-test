@@ -59,9 +59,9 @@ function sendInvoice(){var f=document.getElementById('inv').files[0];if(!f)retur
  }).then(function(r){return r.json()}).then(function(j){
   if(!j.ok)return invoiceForm(j.error||'Upload failed. Please try again.');
   var v=j.invoice||{};var row=function(a,b){return '<tr><td>'+a+'</td><td>'+esc(b===''||b==null?'-':b)+'</td></tr>'};
-  show(true,'<h2>Invoice saved</h2><p>The file is saved and added to the invoice list. This is what was read from it:</p><table>'
-   +row('Supplier',v.supplier)+row('Invoice no.',v.invoiceNo)+row('Invoice date',v.invoiceDate)+row('Total',v.total===''?'':(v.currency||'RM')+' '+v.total)+row('Items',v.itemCount)+row('Status',v.status)
-   +'</table><p><small>If anything above is wrong, please tell the admin.</small></p><div class="btns"><button class="back" onclick="invoiceForm()">Upload another</button>'+BACK+'</div>')
+  show(true,'<h2>Invoice saved</h2><p>The file is saved and the items were added to the inventory sheet. This is what was read:</p><table>'
+   +row('Supplier',v.supplier)+row('Invoice no.',v.invoiceNo)+row('Invoice date',v.invoiceDate)+row('Total',v.total)+row('Items',v.itemCount)+row('Status',v.status)
+   +'</table><p><small>Please open the inventory sheet to check the lines and fill in the sale price.</small></p><div class="btns"><button class="back" onclick="invoiceForm()">Upload another</button>'+BACK+'</div>')
  }).catch(function(e){invoiceForm(e&&e.message&&!/fetch|JSON/i.test(e.message)?e.message:'Could not reach the server. Please check the internet and try again.')})}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function show(ok,html){done=true;box.className='card '+(ok?'ok':'bad');box.innerHTML=(ok?'':'<span class="tag">Staff Portal</span>')+html}
