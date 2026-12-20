@@ -38,14 +38,15 @@ table{width:100%;border-collapse:collapse}td{padding:8px 4px;border-top:1px soli
 var CHECK_URL='https://n8n.automatx.io/webhook/pbck-staff-test/check';
 var box=document.getElementById('box');var done=false;var me=null;var ENC='';
 var INVOICE_URL=CHECK_URL.replace('/check','/invoice');
+var PRESC_URL=CHECK_URL.replace('/check','/prescription');
 var OPTIONS=[
  {t:'Annual Leave Application',d:'Apply for leave and check your balance',soon:true},
  {t:'Upload Supplier Invoice',d:'Photo or PDF of a supplier invoice'},
- {t:'Upload Patient Prescription Record',d:'Dispense detail report (PDF) from the clinic system',soon:true},
+ {t:'Upload Patient Prescription Record',d:'Dispensing report (PDF) from the clinic system'},
  {t:'Update Doctor Schedule',d:'Change the doctor duty schedule',soon:true}];
 function menu(){show(true,'<h2>Hello, '+esc(me.userName)+'</h2><p>What would you like to do?</p><div class="tiles">'
  +OPTIONS.map(function(o,i){return '<button class="tile" '+(o.soon?'disabled':'onclick="pick('+i+')"')+'><span class="num">'+(i+1)+'</span><span><b>'+o.t+'</b><small>'+o.d+'</small></span>'+(o.soon?'<span class="soon">Coming soon</span>':'<span class="go">Open &rarr;</span>')+'</button>'}).join('')+'</div>');box.classList.add('wide')}
-function pick(i){if(i===1)return invoiceForm();show(true,'<h2>'+OPTIONS[i].t+'</h2><p>This part is being built. It will be ready here soon.</p><button class="back" onclick="menu()">Back to menu</button>')}
+function pick(i){if(i===1)return invoiceForm();if(i===2)return prescForm();show(true,'<h2>'+OPTIONS[i].t+'</h2><p>This part is being built. It will be ready here soon.</p><button class="back" onclick="menu()">Back to menu</button>')}
 var BACK='<button class="back alt" onclick="menu()">Back to menu</button>';
 function invoiceForm(msg){show(true,'<h2>Upload Supplier Invoice</h2><p>Take a photo of the invoice, or choose a photo or PDF.</p>'
  +'<label class="field"><input type="file" id="inv" accept="image/*,application/pdf" onchange="picked(this)"><b id="invname">Tap to choose a photo or PDF</b><small>Photo (JPG/PNG) or PDF, up to 10 MB</small></label>'
@@ -68,6 +69,23 @@ function sendInvoice(){var f=document.getElementById('inv').files[0];if(!f)retur
    +row('Supplier',v.supplier)+row('Invoice no.',v.invoiceNo)+row('Invoice date',v.invoiceDate)+row('Total',v.total)+row('Items',v.itemCount)+row('Status',v.status)
    +'</table><p><small>Please open the inventory sheet to check the lines and fill in the sale price.</small></p><div class="btns"><button class="back" onclick="invoiceForm()">Upload another</button>'+BACK+'</div>')
  }).catch(function(e){invoiceForm(e&&e.message&&!/fetch|JSON/i.test(e.message)?e.message:'Could not reach the server. Please check the internet and try again.')})}
+function prescForm(msg){show(true,'<h2>Upload Patient Prescription Record</h2><p>Choose the <b>Dispensing report</b> PDF downloaded from the clinic system.</p>'
+ +'<label class="field"><input type="file" id="inv" accept="application/pdf" onchange="picked(this)"><b id="invname">Tap to choose the PDF</b><small>Dispensing report (PDF), up to 10 MB</small></label>'
+ +(msg?'<p class="err">'+esc(msg)+'</p>':'')+'<div class="btns"><button class="back" id="go" onclick="sendPresc()" disabled>Upload</button>'+BACK+'</div>'
+ +'<p class="note">Note: the lines are added to the PHARMACY PRESCRIPTION sheet in the month tab of the report date. Lines already in the sheet are skipped, so uploading the same report twice is safe. A new month tab is created automatically each month, and a new file (e.g. PHARMACY PRESCRIPTION 2027) is created automatically each new year. <b>Please do not create these tabs or files yourself.</b></p>')}
+function sendPresc(){var f=document.getElementById('inv').files[0];if(!f)return;
+ if(!(f.type==='application/pdf'||/\.pdf$/i.test(f.name)))return prescForm('Please choose the Dispensing report PDF.');
+ if(f.size>10*1024*1024)return prescForm('This PDF is too big (over 10 MB).');
+ show(true,'<h2>Uploading...</h2><p>Saving the report and reading every line. This can take 1 to 2 minutes. Please keep this page open.</p>');
+ toB64(f).then(function(b64){
+  return fetch(PRESC_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({encryptedData:ENC,fileName:f.name,mimeType:'application/pdf',fileBase64:b64})})
+ }).then(function(r){return r.json()}).then(function(j){
+  if(!j.ok)return prescForm(j.error||'Upload failed. Please try again.');
+  var v=j.presc||{};var row=function(a,b){return '<tr><td>'+a+'</td><td>'+esc(b===''||b==null?'-':b)+'</td></tr>'};
+  show(true,'<h2>Report saved</h2><p>The PDF is saved and the lines were added to the prescription sheet:</p><table>'
+   +row('Report date',v.reportDate)+row('Month tab',v.tab)+row('Lines in report',v.lines)+row('Added',v.added)+row('Already in sheet (skipped)',v.skipped)+row('Rows',v.rows)
+   +'</table><p><small>Please open the prescription sheet to check the new lines.</small></p><div class="btns"><button class="back" onclick="prescForm()">Upload another</button>'+BACK+'</div>')
+ }).catch(function(e){prescForm(e&&e.message&&!/fetch|JSON/i.test(e.message)?e.message:'Could not reach the server. Please check the internet and try again.')})}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function show(ok,html){done=true;box.className='card '+(ok?'ok':'bad');box.innerHTML=(ok?'':'<span class="tag">Staff Portal</span>')+html}
 window.addEventListener('message',function(ev){
