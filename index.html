@@ -131,19 +131,20 @@ function editSlot(day,i){var d=R.days.filter(function(x){return x.day===day})[0]
   +'<div id="ed_newwrap" style="display:none"><label>New doctor name</label><input id="ed_new" placeholder="e.g. DR TAN" maxlength="40"></div>'
   +'<label>Hours worked (leave blank for the full shift: '+fullHrs(x)+'h)</label><input id="ed_hrs" type="number" step="0.25" min="0" max="12" value="'+(x.customHours?x.hours:'')+'">'
   +'<label>Note (optional)</label><input id="ed_note" maxlength="60" value="'+esc(x.note)+'" placeholder="e.g. starts 10am">'
+  +'<label>Shifts</label><div class="apply" id="ed_slots">'+['AM','PM','NIGHT'].map(function(k){return '<label><input type="checkbox" value="'+k+'"'+(k===x.slot?' checked':'')+'> '+SLOTNAME[k]+'</label>'}).join('')+'</div>'
   +'<label>Apply to</label><div class="apply"><label><input type="radio" name="ed_ap" value="one" checked onchange="apMode()"> Only this day</label>'
   +'<label><input type="radio" name="ed_ap" value="wd" onchange="apMode()"> Every '+d.weekday+' this month</label>'
   +'<label><input type="radio" name="ed_ap" value="pick" onchange="apMode()"> Pick days</label></div>'
-  +'<div class="picks" id="ed_picks" style="display:none">'+R.days.filter(function(z){return z.slots.some(function(q){return q.slot===x.slot})}).map(function(z){return '<label><input type="checkbox" value="'+z.day+'"'+(z.day===day?' checked':'')+'> '+z.weekday+' '+Number(z.day.slice(8))+'</label>'}).join('')+'</div>'
+  +'<div class="picks" id="ed_picks" style="display:none">'+R.days.map(function(z){return '<label><input type="checkbox" value="'+z.day+'"'+(z.day===day?' checked':'')+'> '+z.weekday+' '+Number(z.day.slice(8))+'</label>'}).join('')+'</div>'
   +'<div class="btns"><button class="back" id="ed_save" onclick="saveSlot(\''+day+'\',\''+x.slot+'\')">Save</button><button class="back alt" onclick="document.getElementById(\'editbox\').innerHTML=\'\'">Cancel</button></div></div>';
  document.getElementById('editbox').scrollIntoView({behavior:'smooth',block:'center'})}
 function apMode(){document.getElementById('ed_picks').style.display=document.querySelector('input[name=ed_ap]:checked').value==='pick'?'flex':'none'}
 function applyDays(day,slot){var m=document.querySelector('input[name=ed_ap]:checked').value;if(m==='one')return [day];
  if(m==='pick')return Array.prototype.map.call(document.querySelectorAll('#ed_picks input:checked'),function(c){return c.value});
- var wd=R.days.filter(function(z){return z.day===day})[0].weekday;return R.days.filter(function(z){return z.weekday===wd&&z.slots.some(function(q){return q.slot===slot})}).map(function(z){return z.day})}
-function saveSlot(day,slot){var days=applyDays(day,slot);if(!days.length)return alert('Please tick at least one day.');var doc=document.getElementById('ed_doc').value;if(doc==='__new'){doc=document.getElementById('ed_new').value.trim();if(!doc)return alert('Please type the new doctor name.')}
+ var wd=R.days.filter(function(z){return z.day===day})[0].weekday;return R.days.filter(function(z){return z.weekday===wd}).map(function(z){return z.day})}
+function saveSlot(day,slot){var slots=Array.prototype.map.call(document.querySelectorAll('#ed_slots input:checked'),function(c){return c.value});if(!slots.length)return alert('Please tick at least one shift.');var days=applyDays(day,slot);if(!days.length)return alert('Please tick at least one day.');var doc=document.getElementById('ed_doc').value;if(doc==='__new'){doc=document.getElementById('ed_new').value.trim();if(!doc)return alert('Please type the new doctor name.')}
  document.getElementById('ed_save').disabled=true;
- rosterCall({action:'save',day:day,days:days,slot:slot,doctor:doc,hours:document.getElementById('ed_hrs').value,note:document.getElementById('ed_note').value})
+ rosterCall({action:'save',day:day,days:days,slot:slots[0],slots:slots,doctor:doc,hours:document.getElementById('ed_hrs').value,note:document.getElementById('ed_note').value})
   .then(function(j){if(!j.ok)return drawRoster(j.error||'Could not save. Please try again.');R=j;drawRoster()})
   .catch(function(){drawRoster('Could not reach the server. Please try again.')})}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -158,5 +159,5 @@ window.addEventListener('message',function(ev){
    }).catch(function(){show(false,'<h2>Could not reach the server</h2><p>Please try again.</p>')});
 });
 try{window.parent.postMessage({message:'REQUEST_USER_DATA'},'*')}catch(e){}
-setTimeout(function(){if(!done)show(false,'<h2>Please open this page from inside HighLevel</h2><p>This page only works from the <b>Staff Portal</b> menu item after you log in. Opened on its own, it cannot tell who you are.</p>')},6000);
+setTimeout(function(){if(!done)show(false,'<h2>Please open this page from inside AutomatX</h2><p>This page only works from the <b>Staff Portal</b> menu item after you log in. Opened on its own, it cannot tell who you are.</p>')},6000);
 </script></body></html>
