@@ -31,6 +31,19 @@ table{width:100%;border-collapse:collapse}td{padding:8px 4px;border-top:1px soli
 .err{color:#b03a2e}
 .back{margin-top:14px;background:var(--red);color:#fff;border:0;border-radius:8px;padding:10px 16px;font:inherit;cursor:pointer}
 .back.alt{background:#fff;color:var(--red);border:1px solid var(--red)}.back[disabled]{opacity:.4;cursor:default}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px}
+.cal .wd{font-size:12px;font-weight:bold;color:#667;text-align:center}
+.day{border:1px solid var(--line);border-radius:8px;padding:6px;min-height:96px;background:#fff}
+.day.today{border-color:var(--red)}.day.blank{border:0;background:none}
+.day .dn{font-weight:bold;color:var(--navy);font-size:13px;margin-bottom:4px}.day .dn span{display:none;font-weight:normal;color:#667}
+.slot{display:block;width:100%;text-align:left;font:inherit;font-size:11px;line-height:1.3;border:0;border-radius:5px;padding:3px 4px;margin-top:3px;background:var(--light);color:var(--navy2)}
+.slot b{display:inline-block;min-width:34px;color:#667;font-weight:normal}.slot.set{background:#E7F5FB}.slot.closed{background:#F6E6E4}
+button.slot{cursor:pointer}button.slot:hover{outline:1px solid var(--cyan)}
+.mhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.mhead h3{font-family:Arima,serif;margin:0;min-width:150px;text-align:center}
+.mhead .back{margin-top:0;padding:6px 12px}
+.edit{border:1px solid var(--cyan);border-radius:10px;padding:14px;margin-top:12px;background:#F7FCFF}
+.edit label{display:block;margin:8px 0 4px;font-size:14px}.edit select,.edit input{font:inherit;padding:7px;border:1px solid var(--line);border-radius:6px;width:100%;max-width:320px}
+@media(max-width:700px){.cal{grid-template-columns:1fr}.cal .wd,.day.blank{display:none}.day{min-height:0}.day .dn span{display:inline}}
 </style></head><body>
 <header><img src="https://assets.cdn.filesafe.space/Pf1wKWUVclAPy7OHZ9HC/media/6717abb2022ced3e2a16f803.png" alt=""><h1>Staff Portal</h1></header>
 <main><div class="card" id="box"><h2>Checking who you are...</h2><p>Please wait a moment.</p></div></main>
@@ -39,14 +52,15 @@ var CHECK_URL='https://n8n.automatx.io/webhook/pbck-staff-test/check';
 var box=document.getElementById('box');var done=false;var me=null;var ENC='';
 var INVOICE_URL=CHECK_URL.replace('/check','/invoice');
 var PRESC_URL=CHECK_URL.replace('/check','/prescription');
+var ROSTER_URL=CHECK_URL.replace('/check','/roster');var R=null;
 var OPTIONS=[
  {t:'Annual Leave Application',d:'Apply for leave and check your balance',soon:true},
  {t:'Upload Supplier Invoice',d:'Photo or PDF of a supplier invoice'},
  {t:'Upload Patient Prescription Record',d:'Dispensing report (PDF) from the clinic system'},
- {t:'Update Doctor Schedule',d:'Change the doctor duty schedule',soon:true}];
+ {t:'Doctor Schedule',d:'See which doctor is on duty for each shift'}];
 function menu(){show(true,'<h2>Hello, '+esc(me.userName)+'</h2><p>What would you like to do?</p><div class="tiles">'
  +OPTIONS.map(function(o,i){return '<button class="tile" '+(o.soon?'disabled':'onclick="pick('+i+')"')+'><span class="num">'+(i+1)+'</span><span><b>'+o.t+'</b><small>'+o.d+'</small></span>'+(o.soon?'<span class="soon">Coming soon</span>':'<span class="go">Open &rarr;</span>')+'</button>'}).join('')+'</div>');box.classList.add('wide')}
-function pick(i){if(i===1)return invoiceForm();if(i===2)return prescForm();show(true,'<h2>'+OPTIONS[i].t+'</h2><p>This part is being built. It will be ready here soon.</p><button class="back" onclick="menu()">Back to menu</button>')}
+function pick(i){if(i===1)return invoiceForm();if(i===2)return prescForm();if(i===3)return roster();show(true,'<h2>'+OPTIONS[i].t+'</h2><p>This part is being built. It will be ready here soon.</p><button class="back" onclick="menu()">Back to menu</button>')}
 var BACK='<button class="back alt" onclick="menu()">Back to menu</button>';
 function invoiceForm(msg){show(true,'<h2>Upload Supplier Invoice</h2><p>Take a photo of the invoice, or choose a photo or PDF.</p>'
  +'<label class="field"><input type="file" id="inv" accept="image/*,application/pdf" onchange="picked(this)"><b id="invname">Tap to choose a photo or PDF</b><small>Photo (JPG/PNG) or PDF, up to 10 MB</small></label>'
@@ -86,6 +100,42 @@ function sendPresc(){var f=document.getElementById('inv').files[0];if(!f)return;
    +row('Report date',v.reportDate)+row('Month tab',v.tab)+row('Lines in report',v.lines)+row('Added',v.added)+row('Already in sheet (skipped)',v.skipped)+row('Rows',v.rows)
    +'</table><p><small>Please open the prescription sheet to check the new lines.</small></p><div class="btns"><button class="back" onclick="prescForm()">Upload another</button>'+BACK+'</div>')
  }).catch(function(e){prescForm(e&&e.message&&!/fetch|JSON/i.test(e.message)?e.message:'Could not reach the server. Please check the internet and try again.')})}
+function rosterCall(data){return fetch(ROSTER_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({encryptedData:ENC},data))}).then(function(r){return r.json()})}
+function roster(month,msg){if(!R)show(true,'<h2>Doctor Schedule</h2><p>Loading...</p>');
+ rosterCall({month:month||(R&&R.month)}).then(function(j){if(!j.ok)return show(false,'<h2>Doctor Schedule</h2><p>'+esc(j.error||'Could not load the schedule.')+'</p>'+BACK);R=j;drawRoster(msg)})
+ .catch(function(){show(false,'<h2>Could not reach the server</h2><p>Please check the internet and try again.</p>'+BACK)})}
+function shiftMonth(n){var p=R.month.split('-').map(Number);var d=new Date(Date.UTC(p[0],p[1]-1+n,1));roster(d.toISOString().slice(0,7))}
+var SLOTNAME={AM:'AM',PM:'PM',NIGHT:'Night'};
+function slotHtml(day,x,i){var closed=x.doctor==='PH'||x.doctor==='CLOSED';
+ var who=closed?(x.doctor==='PH'?'Public holiday':'Closed'):(x.doctor?esc(x.doctor):'<span style="color:#99a">-</span>');
+ var extra=(x.customHours?' ('+x.hours+'h)':'')+(x.note?' &middot; '+esc(x.note):'');
+ var cls='slot'+(closed?' closed':x.doctor?' set':'');var inner='<b>'+SLOTNAME[x.slot]+'</b>'+who+extra;
+ return R.canEdit?'<button class="'+cls+'" onclick="editSlot(\''+day+'\','+i+')">'+inner+'</button>':'<div class="'+cls+'">'+inner+'</div>'}
+function drawRoster(msg){var title=new Date(R.month+'-01T00:00:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'});
+ var lead=(new Date(R.month+'-01T00:00:00Z').getUTCDay()+6)%7;var cells='';
+ ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach(function(w){cells+='<div class="wd">'+w+'</div>'});
+ for(var k=0;k<lead;k++)cells+='<div class="day blank"></div>';
+ R.days.forEach(function(d){cells+='<div class="day'+(d.day===R.today?' today':'')+'"><div class="dn">'+Number(d.day.slice(8))+' <span>'+d.weekday+'</span></div>'+d.slots.map(function(x,i){return slotHtml(d.day,x,i)}).join('')+'</div>'});
+ show(true,'<h2>Doctor Schedule</h2><div class="mhead"><button class="back alt" onclick="shiftMonth(-1)">&larr;</button><h3>'+title+'</h3><button class="back alt" onclick="shiftMonth(1)">&rarr;</button></div>'
+  +(msg?'<p class="err">'+esc(msg)+'</p>':'')+'<div id="editbox"></div><div class="cal">'+cells+'</div>'
+  +'<p class="note">'+(R.canEdit?'Tap a shift to set the doctor.':'Only the roster nurse can change the schedule.')+' Shift times: Mon-Fri AM 7:30-12:00, PM 1:30-4:30, Night 7:00-8:30. Sat-Sun AM 8:00-12:00, PM 2:00-4:00.</p>'+BACK);box.classList.add('wide')}
+function fullHrs(x){var t=function(v){var a=v.split(':');return +a[0]+a[1]/60};return t(x.end)-t(x.start)}
+function editSlot(day,i){var d=R.days.filter(function(x){return x.day===day})[0];var x=d.slots[i];
+ var opts='<option value="">(empty)</option>'+R.doctors.map(function(n){return '<option'+(n===x.doctor?' selected':'')+'>'+esc(n)+'</option>'}).join('')
+  +'<option value="PH"'+(x.doctor==='PH'?' selected':'')+'>Public holiday (clinic closed)</option><option value="CLOSED"'+(x.doctor==='CLOSED'?' selected':'')+'>Clinic closed</option><option value="__new">+ New doctor...</option>';
+ var label=new Date(day+'T00:00:00Z').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'});
+ document.getElementById('editbox').innerHTML='<div class="edit"><b>'+label+' &middot; '+SLOTNAME[x.slot]+' ('+x.start+'-'+x.end+')</b>'
+  +'<label>Doctor</label><select id="ed_doc" onchange="document.getElementById(\'ed_newwrap\').style.display=this.value===\'__new\'?\'block\':\'none\'">'+opts+'</select>'
+  +'<div id="ed_newwrap" style="display:none"><label>New doctor name</label><input id="ed_new" placeholder="e.g. DR TAN" maxlength="40"></div>'
+  +'<label>Hours worked (leave blank for the full shift: '+fullHrs(x)+'h)</label><input id="ed_hrs" type="number" step="0.25" min="0" max="12" value="'+(x.customHours?x.hours:'')+'">'
+  +'<label>Note (optional)</label><input id="ed_note" maxlength="60" value="'+esc(x.note)+'" placeholder="e.g. starts 10am">'
+  +'<div class="btns"><button class="back" id="ed_save" onclick="saveSlot(\''+day+'\',\''+x.slot+'\')">Save</button><button class="back alt" onclick="document.getElementById(\'editbox\').innerHTML=\'\'">Cancel</button></div></div>';
+ document.getElementById('editbox').scrollIntoView({behavior:'smooth',block:'center'})}
+function saveSlot(day,slot){var doc=document.getElementById('ed_doc').value;if(doc==='__new'){doc=document.getElementById('ed_new').value.trim();if(!doc)return alert('Please type the new doctor name.')}
+ document.getElementById('ed_save').disabled=true;
+ rosterCall({action:'save',day:day,slot:slot,doctor:doc,hours:document.getElementById('ed_hrs').value,note:document.getElementById('ed_note').value})
+  .then(function(j){if(!j.ok)return drawRoster(j.error||'Could not save. Please try again.');R=j;drawRoster()})
+  .catch(function(){drawRoster('Could not reach the server. Please try again.')})}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function show(ok,html){done=true;box.className='card '+(ok?'ok':'bad');box.innerHTML=(ok?'':'<span class="tag">Staff Portal</span>')+html}
 window.addEventListener('message',function(ev){
