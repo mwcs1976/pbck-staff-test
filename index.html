@@ -43,6 +43,8 @@ button.slot{cursor:pointer}button.slot:hover{outline:1px solid var(--cyan)}
 .mhead .back{margin-top:0;padding:6px 12px}
 .edit{border:1px solid var(--cyan);border-radius:10px;padding:14px;margin-top:12px;background:#F7FCFF}
 .edit label{display:block;margin:8px 0 4px;font-size:14px}.edit select,.edit input{font:inherit;padding:7px;border:1px solid var(--line);border-radius:6px;width:100%;max-width:320px}
+.apply label{display:inline-flex;align-items:center;gap:6px;margin:4px 12px 4px 0}.apply input{width:auto}
+.picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.picks input{width:auto}.picks label{display:inline-flex;align-items:center;gap:5px;margin:0;border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:#fff;font-size:13px}
 @media(max-width:700px){.cal{grid-template-columns:1fr}.cal .wd,.day.blank{display:none}.day{min-height:0}.day .dn span{display:inline}}
 </style></head><body>
 <header><img src="https://assets.cdn.filesafe.space/Pf1wKWUVclAPy7OHZ9HC/media/6717abb2022ced3e2a16f803.png" alt=""><h1>Staff Portal</h1></header>
@@ -129,11 +131,19 @@ function editSlot(day,i){var d=R.days.filter(function(x){return x.day===day})[0]
   +'<div id="ed_newwrap" style="display:none"><label>New doctor name</label><input id="ed_new" placeholder="e.g. DR TAN" maxlength="40"></div>'
   +'<label>Hours worked (leave blank for the full shift: '+fullHrs(x)+'h)</label><input id="ed_hrs" type="number" step="0.25" min="0" max="12" value="'+(x.customHours?x.hours:'')+'">'
   +'<label>Note (optional)</label><input id="ed_note" maxlength="60" value="'+esc(x.note)+'" placeholder="e.g. starts 10am">'
+  +'<label>Apply to</label><div class="apply"><label><input type="radio" name="ed_ap" value="one" checked onchange="apMode()"> Only this day</label>'
+  +'<label><input type="radio" name="ed_ap" value="wd" onchange="apMode()"> Every '+d.weekday+' this month</label>'
+  +'<label><input type="radio" name="ed_ap" value="pick" onchange="apMode()"> Pick days</label></div>'
+  +'<div class="picks" id="ed_picks" style="display:none">'+R.days.filter(function(z){return z.slots.some(function(q){return q.slot===x.slot})}).map(function(z){return '<label><input type="checkbox" value="'+z.day+'"'+(z.day===day?' checked':'')+'> '+z.weekday+' '+Number(z.day.slice(8))+'</label>'}).join('')+'</div>'
   +'<div class="btns"><button class="back" id="ed_save" onclick="saveSlot(\''+day+'\',\''+x.slot+'\')">Save</button><button class="back alt" onclick="document.getElementById(\'editbox\').innerHTML=\'\'">Cancel</button></div></div>';
  document.getElementById('editbox').scrollIntoView({behavior:'smooth',block:'center'})}
-function saveSlot(day,slot){var doc=document.getElementById('ed_doc').value;if(doc==='__new'){doc=document.getElementById('ed_new').value.trim();if(!doc)return alert('Please type the new doctor name.')}
+function apMode(){document.getElementById('ed_picks').style.display=document.querySelector('input[name=ed_ap]:checked').value==='pick'?'flex':'none'}
+function applyDays(day,slot){var m=document.querySelector('input[name=ed_ap]:checked').value;if(m==='one')return [day];
+ if(m==='pick')return Array.prototype.map.call(document.querySelectorAll('#ed_picks input:checked'),function(c){return c.value});
+ var wd=R.days.filter(function(z){return z.day===day})[0].weekday;return R.days.filter(function(z){return z.weekday===wd&&z.slots.some(function(q){return q.slot===slot})}).map(function(z){return z.day})}
+function saveSlot(day,slot){var days=applyDays(day,slot);if(!days.length)return alert('Please tick at least one day.');var doc=document.getElementById('ed_doc').value;if(doc==='__new'){doc=document.getElementById('ed_new').value.trim();if(!doc)return alert('Please type the new doctor name.')}
  document.getElementById('ed_save').disabled=true;
- rosterCall({action:'save',day:day,slot:slot,doctor:doc,hours:document.getElementById('ed_hrs').value,note:document.getElementById('ed_note').value})
+ rosterCall({action:'save',day:day,days:days,slot:slot,doctor:doc,hours:document.getElementById('ed_hrs').value,note:document.getElementById('ed_note').value})
   .then(function(j){if(!j.ok)return drawRoster(j.error||'Could not save. Please try again.');R=j;drawRoster()})
   .catch(function(){drawRoster('Could not reach the server. Please try again.')})}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
